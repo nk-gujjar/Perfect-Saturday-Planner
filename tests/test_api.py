@@ -128,8 +128,31 @@ def test_api_plan_vague_input_returns_clarify_event(offline_mocks) -> None:
     events = _parse_sse_events(resp.text)
     clarify_events = [e for e in events if e.get("type") == "clarify"]
     assert len(clarify_events) == 1
-    assert 1 <= len(clarify_events[0]["questions"]) <= 2
+    questions = clarify_events[0]["questions"]
+    assert 1 <= len(questions) <= 2
     assert not any(e.get("type") == "final" for e in events)
+
+    # Turn 2: Submit answers to clarifying questions and verify final itinerary streams
+    clarifications = {}
+    for q in questions:
+        if "city" in q.lower():
+            clarifications[q] = "Bangalore"
+        elif "budget" in q.lower():
+            clarifications[q] = "1500"
+        else:
+            clarifications[q] = "3 hours"
+    clarifications.setdefault("How much time do you have free?", "3 hours")
+
+    followup_resp = client.post(
+        "/api/plan",
+        json={"raw_text": "Plan something chill for me", "clarifications": clarifications},
+    )
+    assert followup_resp.status_code == 200
+    followup_events = _parse_sse_events(followup_resp.text)
+    final_events = [e for e in followup_events if e.get("type") == "final"]
+    assert len(final_events) == 1
+    assert final_events[0]["plan"]["status"] == "success"
+    assert final_events[0]["plan"]["cost_breakdown"]["total"] <= 1500
 
 
 def test_api_plan_impossible_constraints_trigger_fallback(offline_mocks) -> None:
