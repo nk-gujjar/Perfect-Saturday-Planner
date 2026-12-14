@@ -61,5 +61,3 @@ docker run -p 8000:8000 -e LLM_API_KEY=your_cohere_api_key_here -e LLM_MODEL=com
 
 For Render / Railway / Fly.io, deploy directly from this repository using the included `Dockerfile` and configure `LLM_API_KEY` (or `COHERE_API_KEY`) and `LLM_MODEL=command-a-03-2025` as environment variables.
 
-## AI Tools Used During Build
-Built iteratively using an AI coding agent (**Antigravity**) to scaffold the FastAPI SSE streaming architecture, implement deterministic Pydantic validation guards and `pytest` suites, and integrate `ChatCohere` with live OpenStreetMap and Open-Meteo APIs. All tool outputs, cost calculations, and constraint checks remain deterministic in Python so LLM responses are verified before reaching the user.
