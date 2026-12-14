@@ -10,7 +10,14 @@ from app.config import get_settings
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+OVERPASS_MIRRORS: Tuple[str, ...] = (
+    OVERPASS_URL,
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+)
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+
+_overpass_mirror_cursor = 0
 
 
 class GeoLocation(BaseModel):
@@ -80,11 +87,11 @@ async def geocode_city(city: str) -> Tuple[Optional[GeoLocation], Optional[str]]
             south, north, west, east = (float(bbox[0]), float(bbox[1]), float(bbox[2]), float(bbox[3]))
         else:
             south, north, west, east = lat - 0.06, lat + 0.06, lon - 0.06, lon + 0.06
-        # Clamp huge metro bounding boxes to ~12 km radius around city center for fast Overpass queries
-        south = max(south, lat - 0.08)
-        north = min(north, lat + 0.08)
-        west = max(west, lon - 0.08)
-        east = min(east, lon + 0.08)
+        # Clamp huge metro bounding boxes to ~11 km around city center for fast, reliable Overpass queries
+        south = max(south, lat - 0.05)
+        north = min(north, lat + 0.05)
+        west = max(west, lon - 0.05)
+        east = min(east, lon + 0.05)
 
         return (
             GeoLocation(
@@ -104,25 +111,47 @@ async def geocode_city(city: str) -> Tuple[Optional[GeoLocation], Optional[str]]
 
 
 async def query_overpass(query: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
-    """Run an Overpass QL query with strict timeout and graceful failure handling."""
+    """Run an Overpass QL query across mirrors with strict timeout and graceful failure handling."""
+    global _overpass_mirror_cursor
     settings = get_settings()
-    headers = {"User-Agent": settings.nominatim_user_agent}
+    headers = {
+        "User-Agent": settings.nominatim_user_agent,
+        "Accept": "application/json",
+    }
 
-    try:
-        async with httpx.AsyncClient(timeout=settings.external_api_timeout) as client:
-            resp = await client.post(OVERPASS_URL, data={"data": query}, headers=headers)
-            resp.raise_for_status()
-            payload = resp.json()
-            elements = payload.get("elements", [])
-            return (elements if isinstance(elements, list) else []), None
-    except httpx.TimeoutException:
-        return [], "Live OSM timed out — switched to curated local data"
-    except httpx.HTTPStatusError as exc:
-        return [], f"Live OSM returned HTTP {exc.response.status_code} — switched to curated local data"
-    except httpx.RequestError:
-        return [], "Live OSM unreachable — switched to curated local data"
-    except Exception:
-        return [], "Live OSM query failed — switched to curated local data"
+    start_idx = _overpass_mirror_cursor % len(OVERPASS_MIRRORS)
+    _overpass_mirror_cursor = (_overpass_mirror_cursor + 1) % len(OVERPASS_MIRRORS)
+    urls = [OVERPASS_MIRRORS[(start_idx + offset) % len(OVERPASS_MIRRORS)] for offset in range(len(OVERPASS_MIRRORS))]
+
+    last_error = "Live OSM query failed — switched to curated local data"
+
+    async with httpx.AsyncClient(timeout=settings.external_api_timeout) as client:
+        for url in urls:
+            try:
+                resp = await client.post(url, data={"data": query}, headers=headers)
+                resp.raise_for_status()
+                payload = resp.json()
+                if not isinstance(payload, dict):
+                    last_error = "Invalid Overpass response — switched to curated local data"
+                    continue
+                elements = payload.get("elements", [])
+                if not isinstance(elements, list):
+                    last_error = "Invalid Overpass elements — switched to curated local data"
+                    continue
+                if not elements and payload.get("remark"):
+                    last_error = "Live OSM server busy — switched to curated local data"
+                    continue
+                return elements, None
+            except httpx.TimeoutException:
+                last_error = "Live OSM timed out — switched to curated local data"
+            except httpx.HTTPStatusError as exc:
+                last_error = f"Live OSM returned HTTP {exc.response.status_code} — switched to curated local data"
+            except httpx.RequestError:
+                last_error = "Live OSM unreachable — switched to curated local data"
+            except Exception:
+                last_error = "Live OSM query failed — switched to curated local data"
+
+    return [], last_error
 
 
 def _upcoming_saturday_str() -> str:

@@ -557,11 +557,14 @@
     }
   });
 
-  // Quick Presets
-  document.querySelectorAll("[data-preset]").forEach((btn) => {
+  // Quick Presets (populate inputs only; planning starts when user clicks "Plan My Saturday")
+  const presetButtons = Array.from(document.querySelectorAll("[data-preset]"));
+  presetButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const preset = PRESETS[btn.dataset.preset];
       if (!preset) return;
+      presetButtons.forEach((b) => b.classList.remove("ring-2", "ring-amber-500"));
+      btn.classList.add("ring-2", "ring-amber-500");
       switchTab(preset.mode);
       if (preset.mode === "guided") {
         populateGuidedFromPayload(preset.payload);
@@ -571,13 +574,16 @@
       } else if (preset.mode === "json") {
         inputJson.value = JSON.stringify(preset.payload, null, 2);
       }
-      streamPlan(preset.payload);
+      jsonError.classList.add("hidden");
     });
   });
 
-  // Main Form Submit
+  // Prevent implicit form submission (e.g. pressing Enter in an input); only run on button click
   form.addEventListener("submit", (e) => {
     e.preventDefault();
+  });
+
+  btnSubmit.addEventListener("click", () => {
     const payload = getActivePayload();
     if (payload) {
       streamPlan(payload);

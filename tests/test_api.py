@@ -77,10 +77,12 @@ def test_frontend_static_assets_served() -> None:
     assert root.status_code == 200
     assert "Perfect Saturday Planner" in root.text
     assert "/static/app.js" in root.text
+    assert 'type="button" id="btn-submit"' in root.text
 
     js = client.get("/static/app.js")
     assert js.status_code == 200
     assert "streamPlan" in js.text
+    assert 'btnSubmit.addEventListener("click"' in js.text
 
     css = client.get("/static/styles.css")
     assert css.status_code == 200

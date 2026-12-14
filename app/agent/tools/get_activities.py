@@ -99,7 +99,7 @@ def _map_osm_activity(el: Dict[str, Any], city: str) -> Optional[VenueCandidate]
 def _build_activity_overpass_query(geo: GeoLocation) -> str:
     bbox = f"{geo.south},{geo.west},{geo.north},{geo.east}"
     return (
-        f"[out:json][timeout:4];("
+        f"[out:json][timeout:5];("
         f'node["leisure"~"park|garden"]["name"]({bbox});'
         f'way["leisure"~"park|garden"]["name"]({bbox});'
         f'node["shop"="books"]["name"]({bbox});'

@@ -231,3 +231,67 @@ async def test_low_cost_fallback_selector_satisfies_impossible_budget(
 
 async def _async_val(val):
     return val
+
+
+@pytest.mark.asyncio
+async def test_query_overpass_fails_over_from_502_to_healthy_mirror(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.agent.tools.osm_client import query_overpass
+
+    urls_called: list[str] = []
+
+    async def mock_post(self, url, **kwargs):
+        urls_called.append(url)
+        request = httpx.Request("POST", url)
+        if len(urls_called) == 1:
+            response = httpx.Response(502, request=request)
+            raise httpx.HTTPStatusError("502 Bad Gateway", request=request, response=response)
+        return httpx.Response(
+            200,
+            request=request,
+            json={
+                "elements": [
+                    {
+                        "type": "node",
+                        "id": 999,
+                        "lat": 12.97,
+                        "lon": 77.59,
+                        "tags": {"name": "Cubbon Park", "leisure": "park"},
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+
+    elements, err = await query_overpass("[out:json][timeout:5];node(1,2,3,4);out;")
+
+    assert err is None
+    assert len(elements) == 1
+    assert elements[0]["tags"]["name"] == "Cubbon Park"
+    assert len(urls_called) == 2
+    assert urls_called[0] != urls_called[1]
+
+
+@pytest.mark.asyncio
+async def test_query_overpass_returns_error_when_all_mirrors_502(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.agent.tools.osm_client import OVERPASS_MIRRORS, query_overpass
+
+    urls_called: list[str] = []
+
+    async def mock_post(self, url, **kwargs):
+        urls_called.append(url)
+        request = httpx.Request("POST", url)
+        response = httpx.Response(502, request=request)
+        raise httpx.HTTPStatusError("502 Bad Gateway", request=request, response=response)
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", mock_post)
+
+    elements, err = await query_overpass("[out:json][timeout:5];node(1,2,3,4);out;")
+
+    assert elements == []
+    assert err is not None and "502" in err
+    assert len(urls_called) == len(OVERPASS_MIRRORS)
