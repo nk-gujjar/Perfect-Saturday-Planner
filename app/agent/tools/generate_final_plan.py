@@ -26,6 +26,16 @@ def _format_time_slot(start_dt: datetime, duration_minutes: int) -> tuple[str, d
     return f"{_fmt(start_dt)} - {_fmt(end_dt)}", end_dt
 
 
+def _format_relative_slot(start_minutes: int, duration_minutes: int) -> tuple[str, int]:
+    end_minutes = start_minutes + duration_minutes
+
+    def _fmt_rel(total_mins: int) -> str:
+        hours, mins = divmod(total_mins, 60)
+        return f"{hours}h {mins:02d}m"
+
+    return f"{_fmt_rel(start_minutes)} – {_fmt_rel(end_minutes)}", end_minutes
+
+
 def _default_why_it_fits(venue: VenueCandidate, prefs: ParsedPreferences) -> str:
     reasons: List[str] = []
     if prefs.energy_level == "low" and venue.energy_level == "low":
@@ -114,7 +124,7 @@ async def generate_final_plan(
     validation: ValidationResult,
     weather_context: Optional[str] = None,
     fallback_reason: Optional[str] = None,
-    start_hour: int = 16,
+    start_hour: Optional[int] = None,
 ) -> FinalPlan:
     """Synthesize final time-slotted itinerary via ChatCohere with deterministic fallback copy."""
     prompt_payload = {
@@ -156,14 +166,28 @@ async def generate_final_plan(
             llm_notes_by_id[item.venue_id] = (item.why_it_fits, item.trade_off_note)
 
     plan_stops: List[PlanStop] = []
-    cursor = datetime(2026, 12, 19, start_hour, 0)
+    effective_start_hour = start_hour if start_hour is not None else prefs.start_hour
+    cursor = (
+        datetime(2026, 12, 19, effective_start_hour, prefs.start_minute)
+        if effective_start_hour is not None
+        else None
+    )
+    elapsed_minutes = 0
     prev_neighborhood: Optional[str] = None
 
     for idx, venue in enumerate(selected_stops, start=1):
         if prev_neighborhood and prev_neighborhood.lower() != venue.neighborhood.lower():
-            cursor += timedelta(minutes=DEFAULT_TRANSIT_MINUTES_PER_HOP)
+            if cursor is not None:
+                cursor += timedelta(minutes=DEFAULT_TRANSIT_MINUTES_PER_HOP)
+            else:
+                elapsed_minutes += DEFAULT_TRANSIT_MINUTES_PER_HOP
 
-        time_slot, cursor = _format_time_slot(cursor, venue.typical_duration_minutes)
+        if cursor is not None:
+            time_slot, cursor = _format_time_slot(cursor, venue.typical_duration_minutes)
+        else:
+            time_slot, elapsed_minutes = _format_relative_slot(
+                elapsed_minutes, venue.typical_duration_minutes
+            )
         llm_why, llm_trade = llm_notes_by_id.get(venue.id, (None, None))
 
         plan_stops.append(

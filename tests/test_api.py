@@ -117,9 +117,31 @@ def test_api_plan_happy_path_bangalore_sse(offline_mocks) -> None:
     plan = final_events[0]["plan"]
     assert plan["status"] == "success"
     assert len(plan["stops"]) >= 2
+    assert plan["stops"][0]["time_slot"].startswith("0h 00m")
     assert plan["cost_breakdown"]["within_budget"] is True
     assert plan["cost_breakdown"]["total"] <= 2000
     assert "26°C" in (plan["weather_context"] or "")
+
+
+def test_api_plan_with_explicit_start_time_uses_clock_slots(offline_mocks) -> None:
+    client = TestClient(app)
+    payload = {
+        "city": "Bangalore",
+        "budget": 2000,
+        "available_time": "4 hours",
+        "start_time": "10:00",
+        "mood": "chill",
+        "interests": ["food", "walks"],
+        "constraints": ["vegetarian"],
+    }
+    resp = client.post("/api/plan", json=payload)
+    assert resp.status_code == 200
+
+    events = _parse_sse_events(resp.text)
+    final_events = [e for e in events if e.get("type") == "final"]
+    assert len(final_events) == 1
+    plan = final_events[0]["plan"]
+    assert plan["stops"][0]["time_slot"].startswith("10:00 AM")
 
 
 def test_api_plan_vague_input_returns_clarify_event(offline_mocks) -> None:
