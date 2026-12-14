@@ -436,6 +436,23 @@ CURATED_VENUES: List[VenueCandidate] = [
         lat=28.5844,
         lon=77.2256,
     ),
+    VenueCandidate(
+        id="del-lodhi-chai",
+        name="Lodhi Road Street Masala Chai & Veg Pakora",
+        city="Delhi",
+        category="food",
+        neighborhood="Lodhi Road",
+        avg_cost=70,
+        crowd_level="low",
+        energy_level="low",
+        dietary_tags=["vegetarian", "vegan"],
+        indoor_outdoor="outdoor",
+        typical_duration_minutes=30,
+        interests=["food", "coffee", "budget"],
+        description="Warm budget-friendly masala chai and vegetarian snacks near Lodhi Gardens.",
+        lat=28.5910,
+        lon=77.2220,
+    ),
     # --- Generic City Archetypes (for any unmapped global city fallback) ---
     VenueCandidate(
         id="arch-public-park",
