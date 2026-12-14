@@ -71,6 +71,22 @@ def test_health_endpoint() -> None:
     assert resp.json() == {"status": "ok"}
 
 
+def test_frontend_static_assets_served() -> None:
+    client = TestClient(app)
+    root = client.get("/")
+    assert root.status_code == 200
+    assert "Perfect Saturday Planner" in root.text
+    assert "/static/app.js" in root.text
+
+    js = client.get("/static/app.js")
+    assert js.status_code == 200
+    assert "streamPlan" in js.text
+
+    css = client.get("/static/styles.css")
+    assert css.status_code == 200
+    assert ".tab-btn" in css.text
+
+
 def test_api_plan_happy_path_bangalore_sse(offline_mocks) -> None:
     client = TestClient(app)
     payload = {
