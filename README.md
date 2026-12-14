@@ -1,5 +1,7 @@
 # Perfect Saturday Planner
 
+**Live App:** https://perfect-saturday-planner-ino79rgkw-niteshs-projects-2d88481e.vercel.app
+
 A full-stack, tool-using AI agent web application built with **Python + FastAPI + LangChain (`ChatCohere`)** that transforms structured preferences or free-text requests into a realistic, neighborhood-clustered, budget- and time-bounded Saturday itinerary—with live Server-Sent Events (SSE) observability.
 
 ## Architecture & Agent Design
