@@ -74,7 +74,7 @@ def _build_food_overpass_query(geo: GeoLocation, dietary: List[str]) -> str:
         diet_filter = ""
 
     return (
-        f"[out:json][timeout:4];("
+        f"[out:json][timeout:5];("
         f'node["amenity"~"cafe|restaurant"]{diet_filter}["name"]({bbox});'
         f'way["amenity"~"cafe|restaurant"]{diet_filter}["name"]({bbox});'
         f");out center 18;"
