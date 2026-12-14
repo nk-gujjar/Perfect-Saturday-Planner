@@ -326,3 +326,38 @@ async def test_parse_uses_chatcohere_structured_output(monkeypatch: pytest.Monke
     assert prefs.available_minutes == 240
     assert prefs.energy_level == "low"
     assert "vegetarian" in prefs.dietary_preferences
+
+
+@pytest.mark.asyncio
+async def test_duration_only_does_not_assume_4pm_start_time() -> None:
+    prefs = await parse_user_preferences(
+        PlannerInput(
+            city="Bangalore",
+            budget=2000,
+            available_time="4 hours",
+        ),
+        use_llm=False,
+    )
+    assert prefs.available_minutes == 240
+    assert prefs.start_hour is None
+
+    explicit = await parse_user_preferences(
+        PlannerInput(
+            city="Bangalore",
+            budget=2000,
+            available_time="4 hours",
+            start_time="10:30",
+        ),
+        use_llm=False,
+    )
+    assert explicit.start_hour == 10
+    assert explicit.start_minute == 30
+
+    freetext = await parse_user_preferences(
+        PlannerInput(
+            raw_text="In Mumbai with 1500 rupees and 4 hours starting at 11am, want coffee and art",
+        ),
+        use_llm=False,
+    )
+    assert freetext.start_hour == 11
+    assert freetext.start_minute == 0

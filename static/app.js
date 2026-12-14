@@ -56,6 +56,7 @@
   const inputCity = document.getElementById("input-city");
   const inputBudget = document.getElementById("input-budget");
   const inputTime = document.getElementById("input-time");
+  const inputStartTime = document.getElementById("input-start-time");
   const inputMood = document.getElementById("input-mood");
   const inputRawText = document.getElementById("input-raw-text");
   const inputJson = document.getElementById("input-json");
@@ -124,6 +125,7 @@
     if (inputCity.value.trim()) payload.city = inputCity.value.trim();
     if (inputBudget.value !== "") payload.budget = Number(inputBudget.value);
     if (inputTime.value.trim()) payload.available_time = inputTime.value.trim();
+    if (inputStartTime && inputStartTime.value) payload.start_time = inputStartTime.value;
     if (inputMood.value.trim()) payload.mood = inputMood.value.trim();
     payload.interests = getChipValues("interests-chips");
     payload.constraints = getChipValues("constraints-chips");
@@ -139,6 +141,7 @@
     if (p.city !== undefined) inputCity.value = p.city || "";
     if (p.budget !== undefined) inputBudget.value = p.budget;
     if (p.available_time !== undefined) inputTime.value = p.available_time || "";
+    if (inputStartTime) inputStartTime.value = p.start_time || "";
     if (p.mood !== undefined) inputMood.value = p.mood || "";
     if (Array.isArray(p.interests)) setChipValues("interests-chips", p.interests);
     if (Array.isArray(p.constraints)) setChipValues("constraints-chips", p.constraints);

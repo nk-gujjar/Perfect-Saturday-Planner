@@ -62,6 +62,74 @@ def _dedupe_lower(items: List[str]) -> List[str]:
     return result
 
 
+def parse_start_time(
+    explicit_start_time: Optional[str],
+    *texts: Optional[str],
+) -> Tuple[Optional[int], int]:
+    """Extract an explicit start time (hour 0-23, minute 0-59) without confusing durations like '4 hours'."""
+
+    def _parse_clock_str(val: str, allow_bare_24h: bool) -> Optional[Tuple[int, int]]:
+        s = val.strip().lower()
+        if not s:
+            return None
+
+        # Named times of day
+        named = {
+            "morning": (10, 0),
+            "brunch": (11, 0),
+            "lunch": (12, 30),
+            "afternoon": (14, 0),
+            "evening": (17, 0),
+            "dinner": (19, 30),
+            "night": (20, 0),
+        }
+        for keyword, hm in named.items():
+            if re.search(rf"\b{keyword}\b", s):
+                return hm
+
+        # Explicit 12-hour clock with am/pm: "10am", "4:30 pm"
+        m12 = re.search(r"\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b", s)
+        if m12:
+            hr = int(m12.group(1))
+            mn = int(m12.group(2) or 0)
+            meridiem = m12.group(3)
+            if meridiem == "am":
+                hr = 0 if hr == 12 else hr
+            else:
+                hr = 12 if hr == 12 else hr + 12
+            return hr, mn
+
+        # 24-hour HH:MM (e.g. "14:30" or "from 10:00" in free-text)
+        pattern_24 = (
+            r"\b([01]?\d|2[0-3]):([0-5]\d)\b"
+            if allow_bare_24h
+            else r"\b(?:from|at|starting(?:\s+at)?)\s+([01]?\d|2[0-3]):([0-5]\d)\b"
+        )
+        m24 = re.search(pattern_24, s)
+        if m24:
+            return int(m24.group(1)), int(m24.group(2))
+
+        if allow_bare_24h:
+            bare = re.fullmatch(r"([01]?\d|2[0-3])", s)
+            if bare:
+                return int(bare.group(1)), 0
+
+        return None
+
+    if explicit_start_time:
+        parsed = _parse_clock_str(explicit_start_time, allow_bare_24h=True)
+        if parsed is not None:
+            return parsed
+
+    for text in texts:
+        if text:
+            parsed = _parse_clock_str(text, allow_bare_24h=False)
+            if parsed is not None:
+                return parsed
+
+    return None, 0
+
+
 def parse_available_time_to_minutes(text: Optional[str]) -> Tuple[Optional[int], Optional[str]]:
     """Parse a human time duration string like '4 hours' or '90 mins' into minutes."""
     if not text:
@@ -283,6 +351,12 @@ async def parse_user_preferences(
     if available_minutes is None and raw_text:
         available_minutes, available_time_label = parse_available_time_to_minutes(raw_text)
 
+    start_hour, start_minute = parse_start_time(
+        merged.start_time,
+        merged.available_time,
+        raw_text,
+    )
+
     mood_input = merged.mood or (llm_data.mood if llm_data else None)
     mood, energy_level = _extract_energy_and_mood(mood_input, raw_text)
 
@@ -324,6 +398,8 @@ async def parse_user_preferences(
         currency=currency,
         available_minutes=available_minutes,
         available_time_label=available_time_label,
+        start_hour=start_hour,
+        start_minute=start_minute,
         mood=mood,
         energy_level=energy_level,  # type: ignore[arg-type]
         interests=interests,

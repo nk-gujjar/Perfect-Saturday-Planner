@@ -10,6 +10,7 @@ class PlannerInput(BaseModel):
     city: Optional[str] = None
     budget: Optional[float] = Field(default=None, ge=0)
     available_time: Optional[str] = None
+    start_time: Optional[str] = None
     mood: Optional[str] = None
     interests: List[str] = Field(default_factory=list)
     constraints: List[str] = Field(default_factory=list)
@@ -25,6 +26,8 @@ class ParsedPreferences(BaseModel):
     currency: str = "INR"
     available_minutes: Optional[int] = None
     available_time_label: Optional[str] = None
+    start_hour: Optional[int] = None
+    start_minute: int = 0
     mood: Optional[str] = None
     energy_level: Literal["low", "medium", "high"] = "medium"
     interests: List[str] = Field(default_factory=list)
